@@ -11,7 +11,9 @@ use crate::book::Book;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, clap::ValueEnum)]
 pub enum Id {
-    Reff,
+    ReffBase,
+    ReffFast,
+    ReffDirect,
     Proliquid,
     Hypertracker,
     Hydromancer,
@@ -33,7 +35,9 @@ pub struct Target {
 impl Id {
     pub fn name(self) -> &'static str {
         match self {
-            Id::Reff => "reff",
+            Id::ReffBase => "reff-base",
+            Id::ReffFast => "reff-fast",
+            Id::ReffDirect => "reff-direct",
             Id::Proliquid => "proliquid",
             Id::Hypertracker => "hypertracker",
             Id::Hydromancer => "hydromancer",
@@ -57,7 +61,9 @@ impl Id {
         let query = |url: &str, key: String| (format!("{url}?token={key}"), None, Some(key));
 
         let (url, bearer, secret) = match self {
-            Id::Reff => open("wss://ws.reff.iam4x.dev"),
+            Id::ReffBase => header("wss://ws.reff.sh", key(&["REFF_BASE_API_KEY"])?),
+            Id::ReffFast => header("wss://ws.reff.sh", key(&["REFF_FAST_API_KEY"])?),
+            Id::ReffDirect => header("wss://direct.reff.sh", key(&["REFF_DIRECT_API_KEY"])?),
             Id::Borsa => open("wss://ws2.borsa.cc/"),
             Id::Hyperliquid => open("wss://api.hyperliquid.xyz/ws"),
             Id::Proliquid => query("wss://ob.api-proliquid.com/ws", key(&["PROLIQUID_TOKEN"])?),
@@ -95,7 +101,7 @@ impl Id {
     /// The channel that is measured, for the recap.
     pub fn channel(self) -> &'static str {
         match self {
-            Id::Reff => "l2_book",
+            Id::ReffBase | Id::ReffFast | Id::ReffDirect => "l2_book",
             Id::Hypertracker | Id::Hyperdash => "l2book",
             // Its "orderbook" sends a book only every 20 seconds or so.
             Id::OxArchive => "orderbook_full",
@@ -148,7 +154,9 @@ impl Decoder {
     fn subscription(&self) -> String {
         let (coin, channel) = (&self.market, self.id.channel());
         match self.id {
-            Id::Reff => json!({"op": "subscribe", "args": [format!("{channel}:{coin}")]}),
+            Id::ReffBase | Id::ReffFast | Id::ReffDirect => {
+                json!({"op": "subscribe", "args": [format!("{channel}:{coin}")]})
+            }
             Id::Hypertracker => {
                 json!({"id": 2, "subscribe": {"channel": format!("{channel}:{coin}")}})
             }
@@ -193,7 +201,7 @@ impl Decoder {
 
     fn on_message(&mut self, m: &Value, out: &mut Vec<Action>) {
         match self.id {
-            Id::Reff => {
+            Id::ReffBase | Id::ReffFast | Id::ReffDirect => {
                 if let Some(error) = m.get("error") {
                     return out.push(refused(error));
                 }
@@ -402,7 +410,7 @@ mod tests {
         let mut snapshot = short.clone();
         snapshot["isSnapshot"] = json!(true);
         let expected = updates(
-            Id::Reff,
+            Id::ReffBase,
             &[json!({"channel": "l2_book:BTC", "data": [snapshot]})],
         );
         assert_eq!(expected.len(), 1);
