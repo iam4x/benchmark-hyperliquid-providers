@@ -2,7 +2,7 @@
 
 Compares how fast Hyperliquid data providers deliver the same `l2book` update to the machine it runs on.
 
-**Disclosure:** `reff` runs on the domain of this benchmark's author. It is measured by the same code and rules as every other provider, and you can run the benchmark yourself to check the results.
+**Disclosure:** `reff` (reff.sh) is affiliated with this benchmark's author. Its three plans, `reff-base`, `reff-fast` and `reff-direct`, take part as separate providers. Each is measured by the same code and rules as every other provider, and you can run the benchmark yourself to check the results.
 
 ## Run
 
@@ -39,7 +39,7 @@ Hyperdash allows one subscription per key and market, and may cap connections pe
 - **ping:** the last WebSocket ping. Behind a proxy or CDN, it may only reach the edge.
 - **drops:** lost connections. Updates sent while a provider reconnects do not count against it.
 
-An update counts once at least half of the connected providers sent it. This leaves out states that a provider corrects within the same block.
+An update counts once at least half of the connected providers sent it. This leaves out states that a provider corrects within the same block. Each reff plan counts as one provider here, so in a run with few others, the reff plans can be enough on their own to confirm an update.
 
 Every provider has its own connection and network thread, which only reads messages and stamps them with a monotonic clock. Decoding, matching and drawing run on other threads. The time is taken after TLS decryption, once the whole message is in. Compression is not requested from any provider.
 
@@ -47,7 +47,7 @@ Every provider has its own connection and network thread, which only reads messa
 
 | Provider | Channel | Sends |
 | --- | --- | --- |
-| reff | `l2_book` | diffs |
+| reff-base, reff-fast, reff-direct (one per plan, each with its own key) | `l2_book` | diffs |
 | proliquid | `l2Book` | whole books |
 | hypertracker | `l2book` | whole books |
 | hydromancer | `l2Book` | whole books |
