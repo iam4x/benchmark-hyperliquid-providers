@@ -14,7 +14,6 @@ pub enum Id {
     ReffBase,
     ReffFast,
     ReffDirect,
-    Proliquid,
     Hypertracker,
     Hydromancer,
     Hyperdash,
@@ -38,7 +37,6 @@ impl Id {
             Id::ReffBase => "reff-base",
             Id::ReffFast => "reff-fast",
             Id::ReffDirect => "reff-direct",
-            Id::Proliquid => "proliquid",
             Id::Hypertracker => "hypertracker",
             Id::Hydromancer => "hydromancer",
             Id::Hyperdash => "hyperdash",
@@ -66,7 +64,6 @@ impl Id {
             Id::ReffDirect => header("wss://direct.reff.sh", key(&["REFF_DIRECT_API_KEY"])?),
             Id::Borsa => open("wss://ws2.borsa.cc/"),
             Id::Hyperliquid => open("wss://api.hyperliquid.xyz/ws"),
-            Id::Proliquid => query("wss://ob.api-proliquid.com/ws", key(&["PROLIQUID_TOKEN"])?),
             Id::Hydromancer => query(
                 "wss://api.hydromancer.xyz/ws",
                 key(&["HYDROMANCER_API_KEY"])?,
@@ -107,7 +104,7 @@ impl Id {
             Id::OxArchive => "orderbook_full",
             // "l2Book" sends a book every 5 seconds, "l2" two a second.
             Id::Hyperliquid => "l2",
-            Id::Proliquid | Id::Hydromancer | Id::Borsa => "l2Book",
+            Id::Hydromancer | Id::Borsa => "l2Book",
         }
     }
 }
@@ -173,7 +170,7 @@ impl Decoder {
             Id::Hyperliquid => {
                 json!({"method": "subscribe", "subscription": {"type": channel, "c": coin}})
             }
-            Id::Proliquid | Id::Borsa => {
+            Id::Borsa => {
                 json!({"method": "subscribe", "subscription": {"type": channel, "coin": coin}})
             }
         }
@@ -210,12 +207,12 @@ impl Decoder {
                     self.on_book(data, snapshot != Some(false), out);
                 }
             }
-            Id::Proliquid | Id::Borsa | Id::Hyperliquid => match m["channel"].as_str() {
+            Id::Borsa | Id::Hyperliquid => match m["channel"].as_str() {
                 Some("error") => out.push(refused(&m["data"])),
                 Some("l2") => self.on_hyperliquid_l2(&m["data"], out),
                 Some("l2Book") => {
                     // Borsa sends the whole book once, then only the levels that changed.
-                    let whole = self.id != Id::Borsa || !self.has_snapshot;
+                    let whole = !self.has_snapshot;
                     self.on_book(&m["data"], whole, out);
                 }
                 _ => {}
@@ -416,7 +413,6 @@ mod tests {
         assert_eq!(expected.len(), 1);
         for (id, message) in [
             (Id::Borsa, json!({"channel": "l2Book", "data": short})),
-            (Id::Proliquid, json!({"channel": "l2Book", "data": short})),
             (
                 Id::Hyperliquid,
                 json!({"channel": "l2", "data": {"s": long}}),
@@ -444,10 +440,10 @@ mod tests {
 
     #[test]
     fn diffs_rebuild_the_same_book() {
-        let whole = |time, bids: Value, asks: Value| json!({"channel": "l2Book", "data": {"coin": "BTC", "time": time, "levels": [bids, asks]}});
+        let whole = |time, bids: Value, asks: Value| json!({"type": "l2Book", "channel": "l2Book", "data": {"coin": "BTC", "time": time, "levels": [bids, asks]}});
         let start = whole(1, json!([["10", "1"], ["9", "1"]]), json!([["11", "1"]]));
         let end = whole(2, json!([["10", "4"]]), json!([["11", "1"], ["12", "5"]]));
-        let expected = updates(Id::Proliquid, &[start.clone(), end]);
+        let expected = updates(Id::Hydromancer, &[start.clone(), end]);
         assert_eq!(expected.len(), 2);
 
         let diff = whole(2, json!([["9", "0"], ["10", "4"]]), json!([["12", "5"]]));
@@ -473,7 +469,7 @@ mod tests {
 
     #[test]
     fn unchanged_books_are_not_updates() {
-        let book = |time| json!({"channel": "l2Book", "data": {"coin": "BTC", "time": time, "levels": [[["10", "1"]], [["11", "1"]]]}});
-        assert_eq!(updates(Id::Proliquid, &[book(1), book(2)]).len(), 1);
+        let book = |time| json!({"type": "l2Book", "channel": "l2Book", "data": {"coin": "BTC", "time": time, "levels": [[["10", "1"]], [["11", "1"]]]}});
+        assert_eq!(updates(Id::Hydromancer, &[book(1), book(2)]).len(), 1);
     }
 }
